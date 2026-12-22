@@ -102,22 +102,36 @@ public class AdbTools {
     // ===== 设备在线状态（设备列表圆点）=====
     // 有线设备以 USB 列表为准，网络设备定时探测 ADB 端口是否可达
     public static final ConcurrentHashMap<String, Boolean> onlineMap = new ConcurrentHashMap<>();
-    private static boolean scanning = false;
+    private static volatile boolean scanning = false;
+    private static volatile MyInterface.MyFunction onlineChangedCallback = null;
 
     public static void startOnlineScan(MyInterface.MyFunction onChanged) {
+        onlineChangedCallback = onChanged;
         if (scanning) return;
         scanning = true;
         Thread thread = new Thread(() -> {
             while (scanning) {
-                boolean changed = false;
-                for (Device device : new ArrayList<>(devicesList)) {
-                    boolean online = device.isLinkDevice()
-                            ? usbDevicesList.containsKey(device.address)
-                            : isPortOpen(device.address, device.adbPort);
-                    Boolean old = onlineMap.put(device.uuid, online);
-                    if (old == null || old != online) changed = true;
+                try {
+                    boolean changed = false;
+                    for (Device device : new ArrayList<>(devicesList)) {
+                        if (device == null || device.uuid == null || device.address == null) continue;
+                        boolean online = device.isLinkDevice()
+                                ? usbDevicesList.containsKey(device.address)
+                                : isPortOpen(device.address, device.adbPort);
+                        Boolean old = onlineMap.put(device.uuid, online);
+                        if (old == null || old != online) changed = true;
+                    }
+                    MyInterface.MyFunction cb = onlineChangedCallback;
+                    if (changed && cb != null && AppData.uiHandler != null) {
+                        AppData.uiHandler.post(() -> {
+                            try {
+                                cb.run();
+                            } catch (Throwable ignored) {
+                            }
+                        });
+                    }
+                } catch (Throwable ignored) {
                 }
-                if (changed) AppData.uiHandler.post(onChanged::run);
                 try {
                     Thread.sleep(5000);
                 } catch (InterruptedException e) {
@@ -130,10 +144,11 @@ public class AdbTools {
     }
 
     private static boolean isPortOpen(String address, int port) {
+        if (address == null || address.trim().isEmpty() || port <= 0 || port > 65535) return false;
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress(PublicTools.getIp(address), port), 800);
             return true;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return false;
         }
     }

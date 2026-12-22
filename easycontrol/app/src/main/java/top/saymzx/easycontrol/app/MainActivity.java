@@ -3,6 +3,9 @@ package top.saymzx.easycontrol.app;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -23,9 +26,13 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.kotlinx.appUpdate.AppUpdate;
-
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,14 +54,62 @@ public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding activityMainBinding;
     public DeviceListAdapter deviceListAdapter;
-    private boolean checkUpdate = true;  // 从 setting 读取，OK
+    private static volatile boolean crashHandlerInstalled = false;
+    private static final String CRASH_LOG_FILE = "last_crash.txt";
     // 广播
     private final MyBroadcastReceiver myBroadcastReceiver = new MyBroadcastReceiver();
+
+    private void installCrashHandler() {
+        if (crashHandlerInstalled) return;
+        crashHandlerInstalled = true;
+        final Thread.UncaughtExceptionHandler defaultHandler = Thread.getDefaultUncaughtExceptionHandler();
+        final Context appCtx = getApplicationContext();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            try {
+                StringWriter sw = new StringWriter();
+                e.printStackTrace(new PrintWriter(sw));
+                File f = new File(appCtx.getFilesDir(), CRASH_LOG_FILE);
+                try (FileOutputStream fos = new FileOutputStream(f)) {
+                    fos.write(("Thread: " + t.getName() + "\n" + sw).getBytes(StandardCharsets.UTF_8));
+                }
+            } catch (Throwable ignored) {
+            }
+            if (defaultHandler != null) defaultHandler.uncaughtException(t, e);
+        });
+    }
+
+    private void showLastCrashIfAny() {
+        try {
+            File f = new File(getApplicationContext().getFilesDir(), CRASH_LOG_FILE);
+            if (!f.isFile() || f.length() == 0) return;
+            byte[] buf = new byte[(int) Math.min(f.length(), 16384)];
+            int read;
+            try (FileInputStream fis = new FileInputStream(f)) {
+                read = fis.read(buf);
+            }
+            // 读取后即删除，避免重复弹窗
+            f.delete();
+            if (read <= 0) return;
+            String log = new String(buf, 0, read, StandardCharsets.UTF_8);
+            new AlertDialog.Builder(this)
+                    .setTitle("检测到上次闪退日志")
+                    .setMessage(log)
+                    .setPositiveButton("复制报错", (d, w) -> {
+                        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("crash", log));
+                        Toast.makeText(this, "已复制闪退日志", Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton("关闭", null)
+                    .show();
+        } catch (Throwable ignored) {
+        }
+    }
 
     @SuppressLint("SourceLockedOrientationActivity")
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installCrashHandler();
         AppData.init(this);
         AppData.myBroadcastReceiver = myBroadcastReceiver;
         ViewTools.setStatusAndNavBar(this);
@@ -72,29 +127,22 @@ public class MainActivity extends AppCompatActivity {
         // 注册广播监听
         myBroadcastReceiver.register(this);
         // 重置已连接设备
-        myBroadcastReceiver.resetUSB();
+        try {
+            myBroadcastReceiver.resetUSB();
+        } catch (Throwable ignored) {
+        }
         // 自启动设备 / 桌面快捷方式一键直达
         String shortcutUuid = getIntent() != null ? getIntent().getStringExtra("shortcut_uuid") : null;
         if (shortcutUuid != null && !shortcutUuid.isEmpty()) {
             AppData.uiHandler.postDelayed(() -> launchShortcutDevice(shortcutUuid), 300);
         } else {
             AppData.uiHandler.postDelayed(() -> {
-                for (Device device : AdbTools.devicesList)
+                for (Device device : new ArrayList<>(AdbTools.devicesList))
                     if (device.connectOnStart) Client.startDevice(device);
             }, 2000);
         }
-        //检查更新
-        if (savedInstanceState != null) {
-            checkUpdate = savedInstanceState.getBoolean("checkUpdate", false);
-        }
-        if (checkUpdate) {
-            //更新地址
-            AppUpdate.baseUrl = "http://apk.kotlinx.com:9999";
-            AppUpdate.showCheckUpdateErrorToast = false;
-            AppUpdate apk = new AppUpdate();
-            apk.checkAndUpdate(this);
-            checkUpdate = false;
-        }
+        // 若上次发生过闪退，弹窗展示具体堆栈便于排查（同时已移除上游 apk.kotlinx.com 联网查更新）
+        AppData.uiHandler.post(this::showLastCrashIfAny);
     }
 
     // 主动申请运行时所需权限
@@ -353,6 +401,5 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putBoolean("checkUpdate", checkUpdate);
     }
 }

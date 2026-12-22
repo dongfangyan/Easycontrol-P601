@@ -9,8 +9,8 @@ android {
         applicationId "top.saymzx.easycontrol.app"
         minSdk 23
         targetSdk 34
-        versionCode 10609
-        versionName "1.6.3-P601-v6"
+        versionCode 10610
+        versionName "1.6.3-P601-v7"
         ndk {
             def targetAbi = project.findProperty("abi")
             if (targetAbi != null && !targetAbi.toString().trim().isEmpty()) {
@@ -79,7 +79,6 @@ androidComponents {
 }
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.1'
-    implementation 'com.kotlinx:appUpdate:0.0.5'
     // Android 11+ 无线调试配对（SPAKE2 + TLSv1.3）及免电脑开启 5555 端口
     implementation 'com.github.MuntashirAkon:libadb-android:3.1.1'
     implementation 'org.conscrypt:conscrypt-android:2.5.3'
