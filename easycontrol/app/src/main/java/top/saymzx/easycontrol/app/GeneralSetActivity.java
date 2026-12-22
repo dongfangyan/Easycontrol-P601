@@ -51,6 +51,12 @@ public class GeneralSetActivity extends AppCompatActivity {
                 getString(R.string.set_set_full_screen), getString(R.string.set_set_full_screen_detail),
                 AppData.setting.getSetFullScreen(),
                 checked -> AppData.setting.setSetFullScreen(checked)).getRoot());
+        // 单应用虚拟屏锁定竖屏
+        activityGeneralSetBinding.setDisplay.addView(ViewTools.createSwitchCard(this,
+                "虚拟屏锁定竖屏",
+                "单应用投屏时锁定虚拟屏为竖屏，避免手机横屏带着平板旋转（仍可用工具栏旋转按钮手动切换）",
+                AppData.setting.getLockVdPortrait(),
+                checked -> AppData.setting.setLockVdPortrait(checked)).getRoot());
         // 音频输出声道
         String[] channelNames = getResources().getStringArray(R.array.audio_channels);
         List<String> channelList = new ArrayList<>(java.util.Arrays.asList(channelNames));

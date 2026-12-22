@@ -65,6 +65,16 @@ public final class Setting {
         editor.apply();
     }
 
+    // 单应用虚拟屏锁定竖屏（P601 刷题默认开启，避免手机横屏带着虚拟屏旋转）
+    public boolean getLockVdPortrait() {
+        return sharedPreferences.getBoolean("lockVdPortrait", true);
+    }
+
+    public void setLockVdPortrait(boolean value) {
+        editor.putBoolean("lockVdPortrait", value);
+        editor.apply();
+    }
+
     // 沉浸式全屏
     public boolean getSetFullScreen() {
         return sharedPreferences.getBoolean("setFullScreen", true);

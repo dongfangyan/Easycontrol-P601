@@ -17,6 +17,7 @@ public final class Options {
     public static int vdWidth = 0;
     public static int vdHeight = 0;
     public static int vdDpi = 0;
+    public static boolean lockVdPortrait = true;
 
     public static void parse(String... args) {
         for (String arg : args) {
@@ -63,6 +64,9 @@ public final class Options {
                     break;
                 case "vdDpi":
                     vdDpi = Integer.parseInt(value);
+                    break;
+                case "lockVdPortrait":
+                    lockVdPortrait = Integer.parseInt(value) == 1;
                     break;
             }
         }

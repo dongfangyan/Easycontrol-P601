@@ -6,7 +6,7 @@
 
 **永久免费 · 开源 · 含 32 位 `armeabi-v7a` 支持**
 
-**[点击前往 Releases 下载最新安装包（v1.6.3-P601-v8）](https://github.com/dongfangyan/Easycontrol-P601/releases/latest)**（提供 **4 架构通用包** 与 **P601 专用 32 位 `armeabi-v7a` 精简包（约 5.9 MB）**）
+**[点击前往 Releases 下载最新安装包（v1.6.3-P601-v9）](https://github.com/dongfangyan/Easycontrol-P601/releases/latest)**（提供 **4 架构通用包** 与 **P601 专用 32 位 `armeabi-v7a` 精简包（约 5.9 MB）**）
 
 > 沿用上游 `yujing` 签名，可直接覆盖安装并保留原有设备配置。若部分手机提示风险文件，可自行更换包名重新编译。
 
@@ -52,6 +52,7 @@
 - 服务端创建虚拟屏时直接应用目标宽高与 DPI（`vdWidth` / `vdHeight` / `vdDpi`），并优先 `am start --display` 直接在虚拟屏冷启动应用（修复同屏重复 `move-stack` 报错回退问题）。
 - 单应用虚拟屏模式下改 DPI 仅作用于虚拟屏，不再执行全局 `wm density` 修改手机主屏。
 - 自定义宽高/DPI 创建虚拟屏异常时自动回退默认虚拟屏，`startApp` 包名自动 `.trim()` 并使用 `Pattern.quote()`。
+- **单应用虚拟屏默认锁定竖屏（v9）**：创建虚拟屏时调用 `WindowManager.freezeRotation(displayId, 0)` 防止被手机横屏带着旋转（可在「通用设置 → 显示行为 → 虚拟屏锁定竖屏」开关，且仍支持工具栏旋转按钮手动切换）。
 - 支持通过 `-Pabi=armeabi-v7a` 单独产出 P601 专用 32 位精简 APK（约 5.2 MB）。
 
 ---

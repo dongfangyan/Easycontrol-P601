@@ -45,6 +45,7 @@ public final class Device {
     public static DisplayInfo displayInfo;
     public static Pair<Integer, Integer> videoSize;
     private static boolean needReset = false;
+    private static volatile boolean manualRotation = false;
 
     public static void init() throws Exception {
         // 若启动单个应用则需创建虚拟Dispaly
@@ -57,6 +58,9 @@ public final class Device {
                     virtualDisplay = DisplayManager.createVirtualDisplay(0, 0, 0);
                 }
                 displayId = virtualDisplay.getDisplay().getDisplayId();
+                if (Options.lockVdPortrait) {
+                    WindowManager.freezeRotation(displayId, 0);
+                }
                 startAndMoveAppToVirtualDisplay();
                 needReset = true;
             } catch (Exception e) {
@@ -275,6 +279,10 @@ public final class Device {
     private static void setRotationListener() {
         WindowManager.registerRotationWatcher(new IRotationWatcher.Stub() {
             public void onRotationChanged(int rotation) {
+                if (virtualDisplay != null && Options.lockVdPortrait && !manualRotation && rotation != 0) {
+                    WindowManager.freezeRotation(displayId, 0);
+                    return;
+                }
                 updateSize();
                 VideoEncode.isHasChangeConfig = true;
             }
@@ -407,9 +415,13 @@ public final class Device {
     }
 
     public static void rotateDevice() {
+        manualRotation = true;
         boolean accelerometerRotation = !WindowManager.isRotationFrozen(displayId);
-        WindowManager.freezeRotation(displayId, (displayInfo.rotation == 0 || displayInfo.rotation == 3) ? 1 : 0);
-        if (accelerometerRotation) WindowManager.thawRotation(displayId);
+        int targetRotation = (displayInfo.rotation == 0 || displayInfo.rotation == 3) ? 1 : 0;
+        WindowManager.freezeRotation(displayId, targetRotation);
+        if (accelerometerRotation && !(virtualDisplay != null && Options.lockVdPortrait)) {
+            WindowManager.thawRotation(displayId);
+        }
     }
 
     // 修改媒体音量(STREAM_MUSIC，滑块0-100)：优先用 AudioService 绝对音量(系统设置音量同一路径，全ROM通用)；
