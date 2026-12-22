@@ -9,8 +9,8 @@ android {
         applicationId "top.saymzx.easycontrol.app"
         minSdk 23
         targetSdk 34
-        versionCode 10608
-        versionName "1.6.3-P601-v5"
+        versionCode 10609
+        versionName "1.6.3-P601-v6"
         ndk {
             def targetAbi = project.findProperty("abi")
             if (targetAbi != null && !targetAbi.toString().trim().isEmpty()) {

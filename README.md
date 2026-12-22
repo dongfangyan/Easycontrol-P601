@@ -6,7 +6,7 @@
 
 **永久免费 · 开源 · 含 32 位 `armeabi-v7a` 支持**
 
-**[点击前往 Releases 下载最新安装包（v1.6.3-P601-v5）](https://github.com/dongfangyan/Easycontrol-P601/releases/latest)**（提供 **4 架构通用包** 与 **P601 专用 32 位 `armeabi-v7a` 精简包（约 5.2 MB）**）
+**[点击前往 Releases 下载最新安装包（v1.6.3-P601-v6）](https://github.com/dongfangyan/Easycontrol-P601/releases/latest)**（提供 **4 架构通用包** 与 **P601 专用 32 位 `armeabi-v7a` 精简包（约 6.8 MB）**）
 
 > 沿用上游 `yujing` 签名，可直接覆盖安装并保留原有设备配置。若部分手机提示风险文件，可自行更换包名重新编译。
 

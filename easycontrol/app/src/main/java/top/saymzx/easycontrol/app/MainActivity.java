@@ -272,8 +272,8 @@ public class MainActivity extends AppCompatActivity {
                 String error = null;
                 try {
                     WirelessPairManager.pairAndEnableTcpip5555(this, host, finalPairPort, pairCode, connectPort);
-                } catch (Exception e) {
-                    error = e.getMessage() != null ? e.getMessage() : e.toString();
+                } catch (Throwable e) {
+                    error = e.getClass().getSimpleName() + ": " + (e.getMessage() != null ? e.getMessage() : e.toString());
                 }
                 final String finalError = error;
                 AppData.uiHandler.post(() -> {

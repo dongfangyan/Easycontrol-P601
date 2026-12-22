@@ -21,10 +21,13 @@
 #-renamesourcefileattribute SourceFile
 -keep class top.saymzx.easycontrol.*
 -keep class org.conscrypt.** { *; }
--keep class io.github.muntashirakon.adb.** { *; }
--keep class android.sun.security.** { *; }
--keep class android.sun.misc.** { *; }
+-keep class io.github.muntashirakon.** { *; }
+-keep class org.bouncycastle.** { *; }
+-keep class android.sun.** { *; }
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}
 -dontwarn org.conscrypt.**
--dontwarn android.sun.security.**
--dontwarn android.sun.misc.**
--dontwarn io.github.muntashirakon.adb.**
+-dontwarn io.github.muntashirakon.**
+-dontwarn org.bouncycastle.**
+-dontwarn android.sun.**
