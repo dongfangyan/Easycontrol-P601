@@ -111,6 +111,7 @@ public class ClientStream {
                 + " vdHeight=" + (device.customResolutionOnConnect ? device.customResolutionHeight : 0)
                 + " vdDpi=" + (device.customResolutionOnConnect ? device.customResolutionDpi : 0)
                 + " lockVdPortrait=" + (AppData.setting.getLockVdPortrait() ? 1 : 0)
+                + " destroyVdOnClose=" + (AppData.setting.getDestroyVdOnClose() ? 1 : 0)
                 + " \n").getBytes()));
     }
 

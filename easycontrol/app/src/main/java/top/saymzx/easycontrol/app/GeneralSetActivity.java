@@ -57,6 +57,12 @@ public class GeneralSetActivity extends AppCompatActivity {
                 "单应用投屏时锁定虚拟屏为竖屏，避免手机横屏带着平板旋转（仍可用工具栏旋转按钮手动切换）",
                 AppData.setting.getLockVdPortrait(),
                 checked -> AppData.setting.setLockVdPortrait(checked)).getRoot());
+        // 断开时关闭虚拟屏应用
+        activityGeneralSetBinding.setDisplay.addView(ViewTools.createSwitchCard(this,
+                "断开时关闭虚拟屏应用",
+                "断开单应用投屏时直接销毁虚拟屏任务，不将应用移回手机前台；关闭则移回主屏保活",
+                AppData.setting.getDestroyVdOnClose(),
+                checked -> AppData.setting.setDestroyVdOnClose(checked)).getRoot());
         // 音频输出声道
         String[] channelNames = getResources().getStringArray(R.array.audio_channels);
         List<String> channelList = new ArrayList<>(java.util.Arrays.asList(channelNames));

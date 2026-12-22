@@ -235,10 +235,12 @@ public final class Device {
     public static void fallbackResolution() throws IOException, InterruptedException {
         if (Device.needReset) {
             if (virtualDisplay != null) {
-                int appStackId = getAppStackId();
-                // 应用仍在栈中则先移回默认显示再释放虚拟显示，避免被镜像的应用被销毁
-                if (appStackId != -1)
-                    Device.execReadOutput("am display move-stack " + appStackId + " " + Display.DEFAULT_DISPLAY);
+                if (!Options.destroyVdOnClose) {
+                    int appStackId = getAppStackId();
+                    // 应用仍在栈中则先移回默认显示再释放虚拟显示，避免被镜像的应用被销毁
+                    if (appStackId != -1)
+                        Device.execReadOutput("am display move-stack " + appStackId + " " + Display.DEFAULT_DISPLAY);
+                }
                 virtualDisplay.release();
             } else {
                 if (Device.realSize != null)

@@ -75,6 +75,16 @@ public final class Setting {
         editor.apply();
     }
 
+    // 断开单应用投屏时直接关闭虚拟屏应用（默认开启，避免移回主屏打断手机）
+    public boolean getDestroyVdOnClose() {
+        return sharedPreferences.getBoolean("destroyVdOnClose", true);
+    }
+
+    public void setDestroyVdOnClose(boolean value) {
+        editor.putBoolean("destroyVdOnClose", value);
+        editor.apply();
+    }
+
     // 沉浸式全屏
     public boolean getSetFullScreen() {
         return sharedPreferences.getBoolean("setFullScreen", true);
