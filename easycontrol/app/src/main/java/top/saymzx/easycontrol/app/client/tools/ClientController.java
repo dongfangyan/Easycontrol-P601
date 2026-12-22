@@ -367,11 +367,11 @@ public class ClientController implements TextureView.SurfaceTextureListener {
             // 竖向最大不会超出
         else
             surfaceSize = new Pair<>(videoSize.first * maxSize.second / videoSize.second, maxSize.second);
-        // 全屏拉伸填充：全屏模式下画面与屏幕比例接近时拉伸填满
+        // 全屏拉伸填充：全屏模式下画面与屏幕比例接近时拉伸填满（放宽阈值至 0.25f，兼容 19.5:9 手机投屏到 P601 16:10 平板）
         if (fullView != null && AppData.setting.getFillFull()) {
             float videoRatio = (float) videoSize.first / videoSize.second;
             float screenRatio = (float) maxSize.first / maxSize.second;
-            if (Math.abs(videoRatio - screenRatio) < 0.15f) {
+            if (Math.abs(videoRatio - screenRatio) < 0.25f) {
                 surfaceSize = new Pair<>(maxSize.first, maxSize.second);
             }
         }

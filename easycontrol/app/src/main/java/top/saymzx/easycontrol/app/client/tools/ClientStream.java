@@ -106,7 +106,11 @@ public class ClientStream {
                 + " keepAwake=" + (device.keepWakeOnRunning ? 1 : 0)
                 + " supportH265=" + ((device.useH265 && supportH265) ? 1 : 0)
                 + " supportOpus=" + (supportOpus ? 1 : 0)
-                + " startApp=" + device.startApp + " \n").getBytes()));
+                + " startApp=" + (device.startApp == null ? "" : device.startApp.trim())
+                + " vdWidth=" + (device.customResolutionOnConnect ? device.customResolutionWidth : 0)
+                + " vdHeight=" + (device.customResolutionOnConnect ? device.customResolutionHeight : 0)
+                + " vdDpi=" + (device.customResolutionOnConnect ? device.customResolutionDpi : 0)
+                + " \n").getBytes()));
     }
 
     // 连接Server

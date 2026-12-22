@@ -55,9 +55,9 @@ public final class Setting {
         editor.apply();
     }
 
-    // 全屏拉伸填充
+    // 全屏拉伸填充（P601 适配版默认开启）
     public boolean getFillFull() {
-        return sharedPreferences.getBoolean("fillFull", false);
+        return sharedPreferences.getBoolean("fillFull", true);
     }
 
     public void setFillFull(boolean value) {

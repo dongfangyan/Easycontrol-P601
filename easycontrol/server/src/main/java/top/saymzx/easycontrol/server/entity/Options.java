@@ -14,6 +14,9 @@ public final class Options {
     public static boolean supportH265 = true;
     public static boolean supportOpus = true;
     public static String startApp = "";
+    public static int vdWidth = 0;
+    public static int vdHeight = 0;
+    public static int vdDpi = 0;
 
     public static void parse(String... args) {
         for (String arg : args) {
@@ -50,7 +53,16 @@ public final class Options {
                     supportOpus = Integer.parseInt(value) == 1;
                     break;
                 case "startApp":
-                    startApp = value;
+                    startApp = value.trim();
+                    break;
+                case "vdWidth":
+                    vdWidth = Integer.parseInt(value);
+                    break;
+                case "vdHeight":
+                    vdHeight = Integer.parseInt(value);
+                    break;
+                case "vdDpi":
+                    vdDpi = Integer.parseInt(value);
                     break;
             }
         }

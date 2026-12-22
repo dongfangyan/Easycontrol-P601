@@ -50,11 +50,17 @@ public final class Device {
         // 若启动单个应用则需创建虚拟Dispaly
         if (!Objects.equals(Options.startApp, "")) {
             try {
-                virtualDisplay = DisplayManager.createVirtualDisplay();
+                try {
+                    virtualDisplay = DisplayManager.createVirtualDisplay(Options.vdWidth, Options.vdHeight, Options.vdDpi);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    virtualDisplay = DisplayManager.createVirtualDisplay(0, 0, 0);
+                }
                 displayId = virtualDisplay.getDisplay().getDisplayId();
                 startAndMoveAppToVirtualDisplay();
                 needReset = true;
             } catch (Exception e) {
+                e.printStackTrace();
                 // 无法移入虚拟显示（如桌面/系统应用，或系统不支持虚拟显示），回退为普通全屏镜像
                 if (virtualDisplay != null) {
                     virtualDisplay.release();
@@ -75,11 +81,28 @@ public final class Device {
         // 防息屏改为非侵入式userActivity，由executeVideoOut定期调用，无需在此初始化
     }
 
-    // 打开并移动应用
+    // 打开并移动应用（优先在目标虚拟屏直接冷启动，避免先按主屏比例布局导致裁切）
     private static void startAndMoveAppToVirtualDisplay() throws IOException, InterruptedException {
         int appStackId = getAppStackId();
         if (appStackId == -1) {
+            try {
+                String resolved = Device.execReadOutput("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " + Options.startApp);
+                String[] lines = resolved.trim().split("\\r?\\n");
+                if (lines.length > 0) {
+                    String component = lines[lines.length - 1].trim();
+                    if (component.contains("/") && !component.startsWith("No ")) {
+                        Device.execReadOutput("am start --display " + displayId + " -n " + component);
+                        Thread.sleep(500);
+                        appStackId = getAppStackId();
+                        // 已直接在目标虚拟屏启动成功，直接返回，避免对同屏任务重复执行 move-stack 报错回退
+                        if (appStackId != -1) return;
+                    }
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
             Device.execReadOutput("monkey -p " + Options.startApp + " -c android.intent.category.LAUNCHER 1");
+            Thread.sleep(300);
             appStackId = getAppStackId();
         }
         if (appStackId == -1) throw new IOException("error app");
@@ -88,7 +111,7 @@ public final class Device {
 
     private static int getAppStackId() throws IOException, InterruptedException {
         String amStackList = Device.execReadOutput("am stack list");
-        Matcher m = Pattern.compile("taskId=([0-9]+): " + Options.startApp).matcher(amStackList);
+        Matcher m = Pattern.compile("taskId=([0-9]+): " + Pattern.quote(Options.startApp)).matcher(amStackList);
         if (!m.find()) return -1;
         return Integer.parseInt(Objects.requireNonNull(m.group(1)));
     }
@@ -172,8 +195,10 @@ public final class Device {
             if (width == height) width -= 16;
 
             // 修改分辨率
-            if (virtualDisplay != null) virtualDisplay.resize(width, height, displayInfo.density);
-            else Device.execReadOutput("wm size " + width + "x" + height);
+            if (virtualDisplay != null) {
+                if (displayInfo != null && displayInfo.width == width && displayInfo.height == height) return;
+                virtualDisplay.resize(width, height, displayInfo.density);
+            } else Device.execReadOutput("wm size " + width + "x" + height);
 
             // 更新，需延迟一段时间
             Thread.sleep(200);
@@ -183,12 +208,19 @@ public final class Device {
         }
     }
 
-    // 修改DPI（共存Mod新增）：wm density，断开连接时恢复
+    // 修改DPI：单应用虚拟屏模式仅调整虚拟屏DPI，绝不修改被控机主屏；镜像模式才改主屏并断开恢复
     public static void changeDensity(int dpi) {
         try {
             // 安全阈值：常见手机DPI在100~800之间
             if (dpi < 100 || dpi > 800) return;
             needReset = true;
+            if (virtualDisplay != null && displayInfo != null) {
+                virtualDisplay.resize(displayInfo.width, displayInfo.height, dpi);
+                Thread.sleep(200);
+                updateSize();
+                VideoEncode.isHasChangeConfig = true;
+                return;
+            }
             densityChanged = true;
             Device.execReadOutput("wm density " + dpi);
         } catch (Exception ignored) {

@@ -117,6 +117,7 @@ public class MiniView {
     private void setButtonListener() {
         miniView.buttonSmall.setOnClickListener(v -> clientController.handleAction("changeToSmall", null, 0));
         miniView.buttonFull.setOnClickListener(v -> clientController.handleAction("changeToFull", null, 0));
+        miniView.buttonClose.setOnClickListener(v -> Client.sendAction(device.uuid, "close", null, 0));
     }
 
 }

@@ -183,6 +183,9 @@ public class SmallView extends ViewOutlineProvider {
         smallView.buttonMini.setOnClickListener(v -> clientController.handleAction("changeToMini", null, 0));
         smallView.buttonFull.setOnClickListener(v -> clientController.handleAction("changeToFull", null, 0));
         smallView.buttonClose.setOnClickListener(v -> Client.sendAction(device.uuid, "close", null, 0));
+        // 顶部常驻快捷按钮：一键回全屏 / 一键关闭控制屏
+        smallView.buttonQuickFull.setOnClickListener(v -> clientController.handleAction("changeToFull", null, 0));
+        smallView.buttonQuickClose.setOnClickListener(v -> Client.sendAction(device.uuid, "close", null, 0));
         smallView.buttonRotate.setOnClickListener(v -> {
             clientController.handleAction("buttonRotate", null, 0);
             changeBarView();

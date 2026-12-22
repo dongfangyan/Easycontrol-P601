@@ -46,9 +46,21 @@
             android:paddingStart="11dp"
             android:paddingTop="6dp"
             android:paddingEnd="11dp"
-            android:paddingBottom="11dp"
+            android:paddingBottom="6dp"
             android:src="@drawable/expand"
             android:tint="@color/clientNavIcon" />
+
+        <ImageView
+            android:id="@+id/button_close"
+            android:layout_width="44dp"
+            android:layout_height="40dp"
+            android:background="@drawable/background_client_button"
+            android:paddingStart="11dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="11dp"
+            android:paddingBottom="11dp"
+            android:src="@drawable/x"
+            android:tint="@color/alert" />
 
     </LinearLayout>
 

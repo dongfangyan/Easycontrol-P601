@@ -298,7 +298,7 @@ public class FullActivity extends AppCompatActivity implements SensorEventListen
         // 悬浮球自动贴边：竖屏避开底部导航栏，横屏避开右侧导航栏，导航栏隐藏时贴屏幕边缘
         boolean isLandscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) activityFullBinding.buttonFloat.getLayoutParams();
-        int margin = PublicTools.dp2px(isShow ? 56f : 8f);
+        int margin = PublicTools.dp2px(isShow ? 56f : 12f);
         if (isLandscape) lp.rightMargin = margin;
         else lp.bottomMargin = margin;
         // 重新应用悬浮球已拖动的垂直偏移（正=向下移）

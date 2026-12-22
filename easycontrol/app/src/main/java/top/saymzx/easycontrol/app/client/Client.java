@@ -52,7 +52,9 @@ public class Client {
                 // 启动界面
                 clientController.handleAction(device.changeToFullOnConnect ? "changeToFull" : "changeToSmall", null, 0);
                 // 运行启动时操作
-                if (device.customResolutionOnConnect) {
+                // 单应用虚拟屏模式已在服务端创建虚拟屏时直接应用目标宽高与DPI，此处不再重复下发，避免先启动再resize导致裁切
+                boolean hasStartApp = device.startApp != null && !device.startApp.isEmpty();
+                if (device.customResolutionOnConnect && !hasStartApp) {
                     clientController.handleAction("writeByteBuffer", ControlPacket.createChangeResolutionEvent(device.customResolutionWidth, device.customResolutionHeight), 0);
                     // 自定义DPI（共存Mod新增）：0 = 不修改
                     if (device.customResolutionDpi > 0)

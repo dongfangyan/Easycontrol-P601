@@ -67,6 +67,11 @@ public final class DisplayManager {
 
     // 此处大量借鉴了 群友 @○_○ 所编写的易控车机版本相应功能
     public static VirtualDisplay createVirtualDisplay() throws Exception {
+        return createVirtualDisplay(0, 0, 0);
+    }
+
+    // 支持创建时直接指定虚拟屏宽高与DPI，避免应用先按主屏比例启动后再resize导致裁切
+    public static VirtualDisplay createVirtualDisplay(int reqWidth, int reqHeight, int reqDpi) throws Exception {
         DisplayInfo realDisplayinfo = getDisplayInfo(Display.DEFAULT_DISPLAY);
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             throw new Exception("Virtual display is not supported before Android 11");
@@ -78,6 +83,21 @@ public final class DisplayManager {
 
         Surface surface = MediaCodec.createPersistentInputSurface();
         android.hardware.display.DisplayManager displayManager = android.hardware.display.DisplayManager.class.getDeclaredConstructor(Context.class).newInstance(FakeContext.get());
-        return displayManager.createVirtualDisplay("easycontrol", realDisplayinfo.width, realDisplayinfo.height, realDisplayinfo.density, surface, flags);
+        int width = realDisplayinfo.width;
+        int height = realDisplayinfo.height;
+        int density = realDisplayinfo.density;
+        if (reqWidth > 0 && reqHeight > 0) {
+            width = (reqWidth + 8) & ~15;
+            height = (reqHeight + 8) & ~15;
+            if (width == height) width -= 16;
+            if (width < 200 || height < 200) {
+                width = realDisplayinfo.width;
+                height = realDisplayinfo.height;
+            }
+        }
+        if (reqDpi >= 100 && reqDpi <= 800) {
+            density = reqDpi;
+        }
+        return displayManager.createVirtualDisplay("easycontrol", width, height, density, surface, flags);
     }
 }

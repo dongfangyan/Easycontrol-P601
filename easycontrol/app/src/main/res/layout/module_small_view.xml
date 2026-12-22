@@ -76,22 +76,49 @@
         </LinearLayout>
     </LinearLayout>
 
-    <FrameLayout
+    <!-- 顶部常驻快捷条：拖动条(点按展开更多) + 一键全屏 + 一键关闭，避免小窗找不到入口 -->
+    <LinearLayout
         android:id="@+id/bar"
-        android:layout_width="130dp"
-        android:layout_height="32dp"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
         android:layout_gravity="top|center_horizontal"
-        android:elevation="@dimen/elevationLg">
+        android:layout_marginTop="2dp"
+        android:background="@drawable/background_client_bar"
+        android:elevation="@dimen/elevationLg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingEnd="4dp">
 
         <View
-            android:layout_width="76dp"
-            android:layout_height="6dp"
-            android:layout_gravity="center_horizontal|bottom"
-            android:layout_marginBottom="@dimen/spaceSm"
+            android:layout_width="44dp"
+            android:layout_height="5dp"
+            android:layout_marginEnd="8dp"
             android:background="@drawable/background_round"
             android:backgroundTint="@color/clientBar"
             android:focusable="false" />
-    </FrameLayout>
+
+        <ImageView
+            android:id="@+id/button_quick_full"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/background_client_button"
+            android:focusable="false"
+            android:padding="6dp"
+            android:src="@drawable/expand"
+            android:tint="@color/clientNavIcon" />
+
+        <ImageView
+            android:id="@+id/button_quick_close"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/background_client_button"
+            android:focusable="false"
+            android:padding="6dp"
+            android:src="@drawable/x"
+            android:tint="@color/alert" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/bar_view"
