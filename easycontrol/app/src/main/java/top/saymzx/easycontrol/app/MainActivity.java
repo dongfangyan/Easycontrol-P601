@@ -2,6 +2,7 @@ package top.saymzx.easycontrol.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.Dialog;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -11,16 +12,24 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.util.Pair;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.kotlinx.appUpdate.AppUpdate;
 
 import java.io.InputStream;
 
+import top.saymzx.easycontrol.app.adb.WirelessPairManager;
 import top.saymzx.easycontrol.app.client.Client;
 import top.saymzx.easycontrol.app.client.tools.AdbTools;
 import top.saymzx.easycontrol.app.databinding.ActivityMainBinding;
+import top.saymzx.easycontrol.app.databinding.ItemLoadingBinding;
 import top.saymzx.easycontrol.app.entity.AppData;
 import top.saymzx.easycontrol.app.entity.Device;
 import top.saymzx.easycontrol.app.helper.DeviceListAdapter;
@@ -126,6 +135,75 @@ public class MainActivity extends AppCompatActivity {
     private void setButtonListener() {
         activityMainBinding.buttonAdd.setOnClickListener(v -> startActivity(new Intent(this, DeviceDetailActivity.class)));
         activityMainBinding.buttonSet.setOnClickListener(v -> startActivity(new Intent(this, SetActivity.class)));
+        activityMainBinding.buttonWirelessPair.setOnClickListener(v -> showWirelessPairDialog());
+    }
+
+    // Android 11+ 无线调试配对并一键开启 5555 端口
+    private void showWirelessPairDialog() {
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_wireless_pair, null);
+        EditText inputHost = dialogView.findViewById(R.id.input_pair_host);
+        EditText inputPairPort = dialogView.findViewById(R.id.input_pair_port);
+        EditText inputPairCode = dialogView.findViewById(R.id.input_pair_code);
+        EditText inputConnectPort = dialogView.findViewById(R.id.input_connect_port);
+        // 自动预填第一台网络设备的 IP
+        for (Device d : AdbTools.devicesList) {
+            if (d.isNetworkDevice() && d.address != null && !d.address.isEmpty()) {
+                inputHost.setText(d.address.trim());
+                break;
+            }
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("无线配对并开启 5555")
+                .setView(dialogView)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("配对并开启", null)
+                .create();
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String host = inputHost.getText().toString().trim();
+            String pairPortStr = inputPairPort.getText().toString().trim();
+            String pairCode = inputPairCode.getText().toString().trim();
+            String connectPortStr = inputConnectPort.getText().toString().trim();
+            if (host.isEmpty() || connectPortStr.isEmpty()) {
+                Toast.makeText(this, "请填写 IP 地址和无线调试连接端口", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            int pairPort = 0;
+            int connectPort;
+            try {
+                if (!pairPortStr.isEmpty()) pairPort = Integer.parseInt(pairPortStr);
+                connectPort = Integer.parseInt(connectPortStr);
+            } catch (NumberFormatException e) {
+                Toast.makeText(this, "端口号格式不正确", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if ((pairPort > 0) != !pairCode.isEmpty()) {
+                Toast.makeText(this, "配对端口和 6 位配对码请同时填写或同时留空", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            final int finalPairPort = pairPort;
+            dialog.dismiss();
+            Pair<ItemLoadingBinding, Dialog> loading = ViewTools.createLoading(this);
+            loading.first.text.setText("配对中...");
+            loading.second.show();
+            new Thread(() -> {
+                String error = null;
+                try {
+                    WirelessPairManager.pairAndEnableTcpip5555(this, host, finalPairPort, pairCode, connectPort);
+                } catch (Exception e) {
+                    error = e.getMessage() != null ? e.getMessage() : e.toString();
+                }
+                final String finalError = error;
+                AppData.uiHandler.post(() -> {
+                    ViewTools.dismiss(loading.second);
+                    if (finalError == null) {
+                        Toast.makeText(this, "已成功开启 " + host + ":5555，现在可直接点击设备连接", Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(this, "失败：" + finalError, Toast.LENGTH_LONG).show();
+                    }
+                });
+            }).start();
+        }));
+        dialog.show();
     }
 
     @Override
