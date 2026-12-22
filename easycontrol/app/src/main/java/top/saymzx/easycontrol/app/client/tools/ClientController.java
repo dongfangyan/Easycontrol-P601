@@ -169,6 +169,9 @@ public class ClientController implements TextureView.SurfaceTextureListener {
                 case "updateVideoSize":
                     updateVideoSize(byteBuffer);
                     break;
+                case "refreshSize":
+                    AppData.uiHandler.post(this::reCalculateTextureViewSize);
+                    break;
                 case "runShell":
                     runShell(byteBuffer);
                     break;

@@ -20,6 +20,9 @@ import android.widget.BaseAdapter;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.pm.ShortcutInfoCompat;
+import androidx.core.content.pm.ShortcutManagerCompat;
+import androidx.core.graphics.drawable.IconCompat;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -31,6 +34,7 @@ import java.util.Locale;
 import java.util.Random;
 
 import top.saymzx.easycontrol.app.DeviceDetailActivity;
+import top.saymzx.easycontrol.app.MainActivity;
 import top.saymzx.easycontrol.app.R;
 import top.saymzx.easycontrol.app.client.Client;
 import top.saymzx.easycontrol.app.client.tools.AdbTools;
@@ -129,6 +133,10 @@ public class DeviceListAdapter extends BaseAdapter {
             intent.putExtra("uuid", device.uuid);
             context.startActivity(intent);
         });
+        itemSetDeviceBinding.buttonShortcut.setOnClickListener(v -> {
+            dialog.cancel();
+            createDesktopShortcut(device);
+        });
         itemSetDeviceBinding.buttonDelete.setOnClickListener(v -> {
             AppData.dbHelper.delete(device);
             update();
@@ -148,6 +156,27 @@ public class DeviceListAdapter extends BaseAdapter {
             dialog.cancel();
             showPullDialog(device);
         });
+    }
+
+    // 创建桌面一键直达快捷方式（点击直接连接该设备/单应用配置）
+    private void createDesktopShortcut(Device device) {
+        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
+            Toast.makeText(context, "当前桌面不支持创建快捷方式", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent launchIntent = new Intent(context, MainActivity.class);
+        launchIntent.setAction(Intent.ACTION_VIEW);
+        launchIntent.putExtra("shortcut_uuid", device.uuid);
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        String label = (device.name == null || device.name.trim().isEmpty()) ? "Easycontrol" : device.name.trim();
+        ShortcutInfoCompat shortcut = new ShortcutInfoCompat.Builder(context, "ec_dev_" + device.uuid)
+                .setShortLabel(label)
+                .setLongLabel(label)
+                .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+                .setIntent(launchIntent)
+                .build();
+        boolean ok = ShortcutManagerCompat.requestPinShortcut(context, shortcut, null);
+        Toast.makeText(context, ok ? "已请求添加桌面快捷方式：" + label : "添加桌面快捷方式失败，请检查桌面快捷方式权限", Toast.LENGTH_SHORT).show();
     }
 
     // 接收文件：浏览被控机文件，选中后拉取到本机

@@ -3,13 +3,17 @@ package top.saymzx.easycontrol.app;
 import android.app.Dialog;
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.Pair;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.Spinner;
 import android.widget.Toast;
 
@@ -18,8 +22,16 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+
+import top.saymzx.easycontrol.app.adb.Adb;
+import top.saymzx.easycontrol.app.adb.WirelessDiscoveryHelper;
+import top.saymzx.easycontrol.app.client.tools.AdbTools;
 
 import top.saymzx.easycontrol.app.databinding.ActivityDeviceDetailBinding;
 import top.saymzx.easycontrol.app.databinding.ItemLoadingBinding;
@@ -200,6 +212,16 @@ public class DeviceDetailActivity extends AppCompatActivity {
     private void setListener() {
         activityDeviceDetailBinding.backButton.setOnClickListener(v -> finish());
         activityDeviceDetailBinding.buttonScan.setOnClickListener(v -> scanAddress());
+        activityDeviceDetailBinding.buttonFillGatewayIp.setOnClickListener(v -> {
+            String gw = WirelessDiscoveryHelper.getWifiGatewayIp(this);
+            if (gw != null && !gw.isEmpty()) {
+                activityDeviceDetailBinding.address.setText(gw);
+                Toast.makeText(this, "已填入热点/Wi-Fi 网关 IP：" + gw, Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "未检测到有效 Wi-Fi 网关 IP", Toast.LENGTH_SHORT).show();
+            }
+        });
+        activityDeviceDetailBinding.buttonPickApp.setOnClickListener(v -> pickRemoteApp());
         // 设置确认按钮监听
         activityDeviceDetailBinding.ok.setOnClickListener(v -> {
             String name = String.valueOf(activityDeviceDetailBinding.name.getText());
@@ -284,5 +306,167 @@ public class DeviceDetailActivity extends AppCompatActivity {
                 dialog.show();
             });
         }).start();
+    }
+
+    // 常见中文应用包名友好名称映射，方便搜索筛选
+    private static final Map<String, String> KNOWN_APPS = new HashMap<String, String>() {{
+        put("com.fenbi.android.servant", "粉笔");
+        put("com.fenbi.android.leo", "小猿口算");
+        put("com.fenbi.android.solar", "猿题库");
+        put("tv.danmaku.bili", "哔哩哔哩 B站");
+        put("com.tencent.weread", "微信读书");
+        put("com.xingin.xhs", "小红书");
+        put("com.zhihu.android", "知乎");
+        put("com.chaoxing.mobile", "学习通");
+        put("com.ichi2.anki", "AnkiDroid");
+        put("com.maimemo.android.momo", "墨墨背单词");
+        put("cn.com.langeasy.LangEasyLexis", "不背单词");
+        put("com.baidu.netdisk", "百度网盘");
+        put("com.quark.browser", "夸克");
+        put("cn.wps.moffice_eng", "WPS Office");
+        put("com.tencent.mm", "微信");
+        put("com.tencent.mobileqq", "QQ");
+        put("com.ss.android.ugc.aweme", "抖音");
+        put("com.alibaba.android.rimet", "钉钉");
+        put("com.ss.android.lark", "飞书");
+        put("com.duokan.reader", "多看阅读");
+        put("com.dragon.read", "番茄免费小说");
+    }};
+
+    // 通过 ADB 拉取被控端第三方应用列表并弹窗搜索选择
+    private void pickRemoteApp() {
+        String addr = String.valueOf(activityDeviceDetailBinding.address.getText()).trim();
+        int port;
+        try {
+            port = Integer.parseInt(String.valueOf(activityDeviceDetailBinding.adbPort.getText()).trim());
+        } catch (NumberFormatException e) {
+            Toast.makeText(this, "请先填写正确的 ADB 端口", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (device.isNetworkDevice() && addr.isEmpty()) {
+            Toast.makeText(this, "请先填写被控机 IP 地址", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Device probe = device.clone(device.uuid);
+        probe.address = device.isLinkDevice() ? device.uuid : addr;
+        probe.adbPort = port;
+
+        Pair<ItemLoadingBinding, Dialog> loading = ViewTools.createLoading(this);
+        loading.first.text.setText("读取应用列表...");
+        loading.second.show();
+        new Thread(() -> {
+            List<String> packages = new ArrayList<>();
+            String error = null;
+            Adb adb = null;
+            try {
+                adb = AdbTools.connectADB(probe);
+                String out = adb.runAdbCmd("pm list packages -3");
+                for (String line : out.split("\\r?\\n")) {
+                    String trimmed = line.trim();
+                    if (trimmed.startsWith("package:")) {
+                        String pkg = trimmed.substring(8).trim();
+                        if (!pkg.isEmpty()) packages.add(pkg);
+                    }
+                }
+                Collections.sort(packages, (a, b) -> {
+                    boolean ka = KNOWN_APPS.containsKey(a);
+                    boolean kb = KNOWN_APPS.containsKey(b);
+                    if (ka != kb) return ka ? -1 : 1;
+                    return a.compareToIgnoreCase(b);
+                });
+            } catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : e.toString();
+            } finally {
+                if (adb != null) adb.close();
+            }
+            final String finalError = error;
+            AppData.uiHandler.post(() -> {
+                ViewTools.dismiss(loading.second);
+                if (isFinishing() || isDestroyed()) return;
+                if (finalError != null) {
+                    Toast.makeText(this, "读取失败（请确认已开启 5555 端口）：" + finalError, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (packages.isEmpty()) {
+                    Toast.makeText(this, "未找到第三方应用", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                showAppPickerDialog(packages);
+            });
+        }).start();
+    }
+
+    private void showAppPickerDialog(List<String> allPackages) {
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = PublicTools.dp2px(16f);
+        container.setPadding(pad, PublicTools.dp2px(8f), pad, 0);
+
+        EditText searchInput = new EditText(this);
+        searchInput.setHint("搜索应用名或包名（如 粉笔 / bili）");
+        searchInput.setSingleLine(true);
+        container.addView(searchInput);
+
+        List<String> filteredPackages = new ArrayList<>(allPackages);
+        List<String> displayItems = new ArrayList<>();
+        Runnable rebuildDisplay = () -> {
+            displayItems.clear();
+            for (String pkg : filteredPackages) {
+                String label = KNOWN_APPS.get(pkg);
+                displayItems.add(label != null ? label + "  (" + pkg + ")" : pkg);
+            }
+        };
+        rebuildDisplay.run();
+
+        ListView listView = new ListView(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, displayItems);
+        listView.setAdapter(adapter);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, PublicTools.dp2px(360f));
+        lp.topMargin = PublicTools.dp2px(8f);
+        container.addView(listView, lp);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("选择单应用投屏目标（" + allPackages.size() + "）")
+                .setView(container)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                String q = s == null ? "" : s.toString().trim().toLowerCase(Locale.ROOT);
+                filteredPackages.clear();
+                for (String pkg : allPackages) {
+                    String label = KNOWN_APPS.get(pkg);
+                    if (q.isEmpty()
+                            || pkg.toLowerCase(Locale.ROOT).contains(q)
+                            || (label != null && label.toLowerCase(Locale.ROOT).contains(q))) {
+                        filteredPackages.add(pkg);
+                    }
+                }
+                rebuildDisplay.run();
+                adapter.notifyDataSetChanged();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+
+        listView.setOnItemClickListener((parent, view, position, id) -> {
+            if (position >= 0 && position < filteredPackages.size()) {
+                String chosen = filteredPackages.get(position);
+                activityDeviceDetailBinding.startApp.setText(chosen);
+                String label = KNOWN_APPS.get(chosen);
+                Toast.makeText(this, "已选择：" + (label != null ? label : chosen), Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+            }
+        });
+
+        dialog.show();
     }
 }

@@ -87,6 +87,7 @@ public class FullActivity extends AppCompatActivity implements SensorEventListen
         mouse = clientController.isMouseMode();
         activityFullBinding.buttonMouse.setImageTintList(ColorStateList.valueOf(getResources().getColor(mouse ? R.color.mouseActive : R.color.clientNavIcon)));
         if (mouse) clientController.showCursorOverlay();
+        updateFillFullUi();
         activityFullBinding.textureViewLayout.post(this::updateMaxSize);
         // 页面自动旋转
         AppData.sensorManager.registerListener(this, AppData.sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_NORMAL);
@@ -237,6 +238,14 @@ public class FullActivity extends AppCompatActivity implements SensorEventListen
             showStatusDialog();
             changeBarView();
         });
+        // 工具栏一键切换「满屏铺满 / 等比居中」（无需断开重连）
+        activityFullBinding.buttonFillFull.setOnClickListener(v -> {
+            boolean next = !AppData.setting.getFillFull();
+            AppData.setting.setFillFull(next);
+            updateFillFullUi();
+            clientController.handleAction("refreshSize", null, 0);
+            changeBarView();
+        });
         // 滑块两端图标：直接切静音/切最大
         activityFullBinding.imageVolumeMute.setOnClickListener(v -> setVolumeByIcon(0));
         activityFullBinding.imageVolumeMax.setOnClickListener(v -> setVolumeByIcon(100));
@@ -289,6 +298,14 @@ public class FullActivity extends AppCompatActivity implements SensorEventListen
             AppData.setting.setAutoRotate(autoRotate);
             activityFullBinding.buttonAutoRotate.setImageResource(autoRotate ? R.drawable.un_auto : R.drawable.auto);
         });
+    }
+
+    private void updateFillFullUi() {
+        boolean isFill = AppData.setting.getFillFull();
+        int color = getResources().getColor(isFill ? R.color.mouseActive : R.color.clientNavIcon);
+        activityFullBinding.textFillFull.setText(isFill ? "画面：满屏铺满" : "画面：等比居中");
+        activityFullBinding.textFillFull.setTextColor(color);
+        activityFullBinding.iconFillFull.setImageTintList(ColorStateList.valueOf(color));
     }
 
     // 导航栏隐藏

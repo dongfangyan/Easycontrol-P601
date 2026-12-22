@@ -15,7 +15,9 @@ import android.provider.Settings;
 import android.util.Pair;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.Button;
 import android.widget.EditText;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
@@ -24,7 +26,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.kotlinx.appUpdate.AppUpdate;
 
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
+import top.saymzx.easycontrol.app.adb.WirelessDiscoveryHelper;
 import top.saymzx.easycontrol.app.adb.WirelessPairManager;
 import top.saymzx.easycontrol.app.client.Client;
 import top.saymzx.easycontrol.app.client.tools.AdbTools;
@@ -68,11 +73,16 @@ public class MainActivity extends AppCompatActivity {
         myBroadcastReceiver.register(this);
         // 重置已连接设备
         myBroadcastReceiver.resetUSB();
-        // 自启动设备
-        AppData.uiHandler.postDelayed(() -> {
-            for (Device device : AdbTools.devicesList)
-                if (device.connectOnStart) Client.startDevice(device);
-        }, 2000);
+        // 自启动设备 / 桌面快捷方式一键直达
+        String shortcutUuid = getIntent() != null ? getIntent().getStringExtra("shortcut_uuid") : null;
+        if (shortcutUuid != null && !shortcutUuid.isEmpty()) {
+            AppData.uiHandler.postDelayed(() -> launchShortcutDevice(shortcutUuid), 300);
+        } else {
+            AppData.uiHandler.postDelayed(() -> {
+                for (Device device : AdbTools.devicesList)
+                    if (device.connectOnStart) Client.startDevice(device);
+            }, 2000);
+        }
         //检查更新
         if (savedInstanceState != null) {
             checkUpdate = savedInstanceState.getBoolean("checkUpdate", false);
@@ -138,13 +148,45 @@ public class MainActivity extends AppCompatActivity {
         activityMainBinding.buttonWirelessPair.setOnClickListener(v -> showWirelessPairDialog());
     }
 
-    // Android 11+ 无线调试配对并一键开启 5555 端口
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String shortcutUuid = intent != null ? intent.getStringExtra("shortcut_uuid") : null;
+        if (shortcutUuid != null && !shortcutUuid.isEmpty()) {
+            launchShortcutDevice(shortcutUuid);
+        }
+    }
+
+    private void launchShortcutDevice(String uuid) {
+        Device target = null;
+        for (Device d : AdbTools.devicesList) {
+            if (uuid.equals(d.uuid)) {
+                target = d;
+                break;
+            }
+        }
+        if (target == null && AppData.dbHelper != null) {
+            target = AppData.dbHelper.getByUUID(uuid);
+        }
+        if (target != null) {
+            Client.startDevice(target);
+        } else {
+            Toast.makeText(this, "未找到该快捷方式对应的设备配置", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // Android 11+ 无线调试配对并一键开启 5555 端口（支持 mDNS 自动扫描 + 热点网关填充 + 同步更新设备 IP）
     private void showWirelessPairDialog() {
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_wireless_pair, null);
         EditText inputHost = dialogView.findViewById(R.id.input_pair_host);
         EditText inputPairPort = dialogView.findViewById(R.id.input_pair_port);
         EditText inputPairCode = dialogView.findViewById(R.id.input_pair_code);
         EditText inputConnectPort = dialogView.findViewById(R.id.input_connect_port);
+        Button buttonMdnsScan = dialogView.findViewById(R.id.button_mdns_scan);
+        Button buttonFillGateway = dialogView.findViewById(R.id.button_fill_gateway);
+        TextView textScanStatus = dialogView.findViewById(R.id.text_scan_status);
+
         // 自动预填第一台网络设备的 IP
         for (Device d : AdbTools.devicesList) {
             if (d.isNetworkDevice() && d.address != null && !d.address.isEmpty()) {
@@ -152,12 +194,52 @@ public class MainActivity extends AppCompatActivity {
                 break;
             }
         }
+
+        final WirelessDiscoveryHelper[] discoveryHolder = new WirelessDiscoveryHelper[1];
+        Runnable stopDiscovery = () -> {
+            if (discoveryHolder[0] != null) {
+                discoveryHolder[0].stop();
+                discoveryHolder[0] = null;
+            }
+        };
+
+        buttonFillGateway.setOnClickListener(v -> {
+            String gw = WirelessDiscoveryHelper.getWifiGatewayIp(this);
+            if (gw != null && !gw.isEmpty()) {
+                inputHost.setText(gw);
+                textScanStatus.setVisibility(View.VISIBLE);
+                textScanStatus.setText("已填入当前 Wi-Fi/热点网关 IP：" + gw);
+            } else {
+                Toast.makeText(this, "未检测到有效 Wi-Fi 网关 IP", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        buttonMdnsScan.setOnClickListener(v -> {
+            stopDiscovery.run();
+            textScanStatus.setVisibility(View.VISIBLE);
+            textScanStatus.setText("正在局域网扫描手机「无线调试」端口...");
+            WirelessDiscoveryHelper helper = new WirelessDiscoveryHelper(this);
+            discoveryHolder[0] = helper;
+            helper.start((foundHost, foundPort, isPairing) -> runOnUiThread(() -> {
+                inputHost.setText(foundHost);
+                if (isPairing) {
+                    inputPairPort.setText(String.valueOf(foundPort));
+                    textScanStatus.setText("已发现配对端口：" + foundHost + ":" + foundPort);
+                } else {
+                    inputConnectPort.setText(String.valueOf(foundPort));
+                    textScanStatus.setText("已发现连接端口：" + foundHost + ":" + foundPort);
+                }
+            }));
+            AppData.uiHandler.postDelayed(stopDiscovery, 15000);
+        });
+
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("无线配对并开启 5555")
                 .setView(dialogView)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton("配对并开启", null)
                 .create();
+        dialog.setOnDismissListener(d -> stopDiscovery.run());
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String host = inputHost.getText().toString().trim();
             String pairPortStr = inputPairPort.getText().toString().trim();
@@ -181,6 +263,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             final int finalPairPort = pairPort;
+            stopDiscovery.run();
             dialog.dismiss();
             Pair<ItemLoadingBinding, Dialog> loading = ViewTools.createLoading(this);
             loading.first.text.setText("配对中...");
@@ -196,7 +279,7 @@ public class MainActivity extends AppCompatActivity {
                 AppData.uiHandler.post(() -> {
                     ViewTools.dismiss(loading.second);
                     if (finalError == null) {
-                        Toast.makeText(this, "已成功开启 " + host + ":5555，现在可直接点击设备连接", Toast.LENGTH_LONG).show();
+                        onWireless5555Opened(host);
                     } else {
                         Toast.makeText(this, "失败：" + finalError, Toast.LENGTH_LONG).show();
                     }
@@ -204,6 +287,33 @@ public class MainActivity extends AppCompatActivity {
             }).start();
         }));
         dialog.show();
+    }
+
+    // 5555 开启成功后，若已有网络设备 IP 与当前 host 不一致，提示一键同步更新（切换家里 Wi-Fi / 热点超方便）
+    private void onWireless5555Opened(String newHost) {
+        List<Device> needUpdate = new ArrayList<>();
+        for (Device d : AdbTools.devicesList) {
+            if (d.isNetworkDevice() && !newHost.equals(d.address)) {
+                needUpdate.add(d);
+            }
+        }
+        if (needUpdate.isEmpty() || isFinishing() || isDestroyed()) {
+            Toast.makeText(this, "已成功开启 " + newHost + ":5555，现在可直接点击设备连接", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("已开启 " + newHost + ":5555")
+                .setMessage("检测到列表中 " + needUpdate.size() + " 个网络设备的 IP 不是 " + newHost + "，是否一键同步更新为新 IP？")
+                .setNegativeButton("暂不更新", null)
+                .setPositiveButton("同步更新", (d, w) -> {
+                    for (Device dev : needUpdate) {
+                        dev.address = newHost;
+                        AppData.dbHelper.update(dev);
+                    }
+                    if (deviceListAdapter != null) deviceListAdapter.update();
+                    Toast.makeText(this, "已全部更新为 " + newHost, Toast.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     @Override

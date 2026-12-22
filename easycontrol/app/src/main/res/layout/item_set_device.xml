@@ -172,6 +172,31 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/button_shortcut"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="@dimen/spaceSm"
+            android:background="@drawable/background_button_secondary"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="添加到桌面快捷方式"
+                android:textColor="@color/onSecondaryContainer"
+                android:textSize="@dimen/smallFont"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginStart="@dimen/spaceSm"
+                android:src="@drawable/share"
+                app:tint="@color/onSecondaryContainer" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/button_delete"
             android:layout_width="match_parent"
             android:layout_height="48dp"

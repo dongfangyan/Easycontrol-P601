@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?><!-- Android 11+ 无线调试配对并开启 5555 端口弹窗 -->
+<?xml version="1.0" encoding="utf-8"?><!-- Android 11+ 无线调试配对并开启 5555 端口弹窗（含 mDNS 自动扫描与热点网关一键填充） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -11,10 +11,47 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
-        android:text="首次配对填写全部 4 项；配对成功后，以后手机重启只需填「IP + 连接端口」（配对端口/配对码留空）即可一键重开 5555。"
+        android:layout_marginBottom="10dp"
+        android:text="首次配对填全部 4 项；配对成功后，手机重启只需填「IP + 连接端口」（配对码留空）即可秒开 5555。"
         android:textColor="@color/onCardBackgroundSecond"
         android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/button_mdns_scan"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/background_button_secondary"
+            android:text="自动扫描端口"
+            android:textColor="@color/onSecondaryContainer"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/button_fill_gateway"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:background="@drawable/background_button_secondary"
+            android:text="填热点网关 IP"
+            android:textColor="@color/onSecondaryContainer"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/text_scan_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:textColor="@color/primary"
+        android:textSize="12sp"
+        android:visibility="gone" />
 
     <EditText
         android:id="@+id/input_pair_host"
